@@ -1,0 +1,13 @@
+{
+  "name": "makefun-perps-petrel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Storm Petrel, a paper-trading bot for crypto perpetuals on predicted.gg",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "test": "node --test sim/unit.test.mjs",
+    "sim": "node sim/suite.mjs"
+  }
+}
