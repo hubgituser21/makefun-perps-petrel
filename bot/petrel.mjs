@@ -55,6 +55,10 @@ async function main() {
     commit8,
     haltedAt: () => haltTime(files.halt),
   });
+  // Errors inside a round are caught there. One from anywhere else must not end the night's watch either.
+  for (const event of ['uncaughtException', 'unhandledRejection']) {
+    process.on(event, (err) => log(`kesalahan tak terduga, bot tetap berjalan: ${err?.stack ?? err}`));
+  }
   process.on('SIGINT', () => {
     log('Dihentikan dengan Ctrl+C. Posisi tetap terbuka dan dijaga stop di server predicted.gg.');
     process.exit(0);
