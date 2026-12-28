@@ -1,4 +1,5 @@
-// Every number Storm Petrel trades by. Fixed before the race starts and not touched while it runs.
+// Every number Storm Petrel trades by. All but one were fixed before the first order.
+// Changed during the race, on 28 December: bankScore, from 3.5 to 5 (the reason is next to it).
 
 export const RACE = {
   slug: 'predicted-perps-week-01',
@@ -57,7 +58,11 @@ export const RULES = {
   liquidationBuffer: 2,
 
   dailyLoss: 0.05,
-  bankScore: 3.5,
+  // Banking ends the race for this bot, so it must not come at a score the paid places will outgrow. On the
+  // second day the 25th place already stood at 2.4 on this scale, up from 0.2 a day earlier: 3.5 was too early.
+  bankScore: 5,
+  // Once the board has been read (from boardFrom), its 25th place sets the level, never below this.
+  bankFloor: 3.5,
   bankBoardFactor: 1.2,
   bankBoardPlace: 25,
 

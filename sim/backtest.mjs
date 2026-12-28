@@ -14,7 +14,7 @@ const BAR = 900_000;
 const DAY = 86_400_000;
 const COST = 0.00065; // taker fee and slippage, each way
 const FUNDING_BAR = 0.0000125 / 4;
-const LISTED = ['BTC', 'ETH', 'SOL', 'ZEC', 'HYPE', 'XRP', 'NEAR'];
+const LISTED = ['BTC', 'ETH', 'SOL', 'ZEC', 'HYPE', 'XRP', 'NEAR', 'UNI'];
 
 const dir = process.argv[2] ?? '.';
 mkdirSync(dir, { recursive: true });
@@ -115,12 +115,16 @@ const show = (name, runs) => {
   const ret = runs.map((r) => r.ret).sort((a, b) => a - b);
   const q = (a, p) => a[Math.floor(p * (a.length - 1))];
   console.log(
-    name.padEnd(30), `${runs.length} minggu | skor >= 2.6: ${((100 * s.filter((x) => x >= 2.6).length) / s.length).toFixed(0)}%`,
+    name.padEnd(30), `${runs.length} minggu | skor ${[2.6, 4, 5].map((k) => `>= ${k}: ${((100 * s.filter((x) => x >= k).length) / s.length).toFixed(0)}%`).join(', ')}`,
     `| skor > 0: ${((100 * s.filter((x) => x > 0).length) / s.length).toFixed(0)}% | median untung ${(100 * q(ret, 0.5)).toFixed(1)}%`,
     `| terburuk ${(100 * ret[0]).toFixed(1)}% | terbaik ${(100 * ret.at(-1)).toFixed(1)}%`,
   );
 };
 console.log(`data ${new Date(first).toISOString().slice(0, 10)} sampai ${new Date(last).toISOString().slice(0, 10)}, minggu saling tumpang tindih`);
 show('12 koin (rencana awal)', starts.map((s) => raceWeek(COINS, s)));
-show('7 koin (yang ada di venue)', starts.map((s) => raceWeek(LISTED, s)));
-show('7 koin, arah acak', [1, 2, 3, 4].flatMap((k) => starts.map((s, i) => raceWeek(LISTED, s, rng(k * 1000 + i)))));
+const toss = () => [1, 2, 3, 4].flatMap((k) => starts.map((s, i) => raceWeek(LISTED, s, rng(k * 1000 + i))));
+show('8 koin (yang ada di venue)', starts.map((s) => raceWeek(LISTED, s)));
+show('8 koin, arah acak', toss());
+RULES.bankScore = 3.5; // the level before 28 December
+show('8 koin, kunci 3.5', starts.map((s) => raceWeek(LISTED, s)));
+show('8 koin, kunci 3.5, arah acak', toss());

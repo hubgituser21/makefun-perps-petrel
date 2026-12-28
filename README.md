@@ -12,19 +12,19 @@
 
 ## The rules it trades by
 
-All of them were fixed in [bot/config.mjs](bot/config.mjs) before the first order and are not changed because a day went well or badly.
+All of them were fixed in [bot/config.mjs](bot/config.mjs) before the first order and are not changed because a day went well or badly. One was changed during the race, on 28 December: the banking score went from 3.5 to 5, because the 25th place was rising fast enough to outgrow 3.5 and banking ends the race for this bot.
 
 | | |
 |---|---|
 | When | 02:00 and 14:00 UTC, plus once at the first start |
-| What | the perpetuals predicted.gg lists out of a list of twelve (seven of them today: BTC, ETH, SOL, ZEC, HYPE, XRP, NEAR) |
+| What | the perpetuals predicted.gg lists out of a list of twelve (eight of them on 28 December: BTC, ETH, SOL, ZEC, HYPE, XRP, NEAR, UNI) |
 | Signal | 24-hour log return divided by daily volatility (15-minute candles, last 48 hours) |
 | Entry | the three strongest above 0.7 in absolute value, long or short; none whose funding costs more than 0.1% a day |
 | Exit | when the coin leaves the top five or its trend changes sign, or at its stop |
 | Size | equity x (5% / √3) / daily volatility, at most 1x equity each and 3x in all; never added to later |
 | Stop | 1.2 x daily volatility from the entry, resting on the venue, trailing the best price and never moving back |
 | Bad day | down 5% since 00:00 UTC: everything is closed until the next UTC day |
-| Banking | projected score of 3.5 (from 1 January at least 1.2 x the 25th place's pace): everything is closed for good |
+| Banking | projected score of 5 (from 1 January 1.2 x the 25th place's pace, at least 3.5): everything is closed for good |
 | The end | flat 18 minutes before the deadline |
 
 Prices come from Hyperliquid's public API, which needs no key. When they are older than three minutes, or more than 1% away from the venue's mark, nothing is opened.
@@ -54,7 +54,15 @@ node sim/backtest.mjs candles     # the same rules on the last 52 days of real p
 
 `sim/` holds a stand-in for the venue with its own clock. It refuses, delays, loses answers, restarts, drops resting stops and, in its worst mode, ignores `position_effect` altogether. It also audits the bot: gross exposure, order size, stop cover, flipped positions, order tags, the daily limit, banking and a flat finish. The bot is killed at every step of an opening round and must recover.
 
-`sim/backtest.mjs` runs the rules over 52 days of real candles. About 40% of the overlapping weeks reached a score of 2.6, against 27% for random directions, and the worst week lost 25%. That is only about seven independent weeks, and the rules were chosen after looking at much the same data, so expect less.
+`sim/backtest.mjs` runs the rules over 52 days of real candles, as overlapping race weeks on the eight listed coins:
+
+| Banking score | reached 2.6 | reached 4 | reached 5 | above 0 | worst week |
+|---|---|---|---|---|---|
+| 5 | 31% | 31% | 26% | 35% | -30% |
+| 5, random directions | 17% | 15% | 12% | 29% | -28% |
+| 3.5, as before 28 December | 42% | 4% | 0% | 44% | -30% |
+
+So the change gives up some good weeks for a chance at the scores the paid places are heading for. Most weeks still end below zero. The data holds only about seven independent weeks, and the rules were chosen after looking at much the same data, so expect less.
 
 `main.ts` is the contest's sandbox entrypoint: it only copies `PREDICTED.json`, the signed receipt that ties this repository to the bot.
 

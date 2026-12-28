@@ -376,7 +376,7 @@ export class Engine {
 
   bankLevel(t) {
     if (t < RACE.boardFrom || !this.state.board) return RULES.bankScore;
-    return Math.max(RULES.bankScore, RULES.bankBoardFactor * this.state.board.score * (splitsBegun(t) / 8));
+    return Math.max(RULES.bankFloor, RULES.bankBoardFactor * this.state.board.score * (splitsBegun(t) / 8));
   }
 
   async checkBank(t) {

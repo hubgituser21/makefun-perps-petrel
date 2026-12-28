@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RACE, RULES } from '../bot/config.mjs';
+import { Engine } from '../bot/engine.mjs';
 import { mppm, projectedScore, raceDays, splitsBegun } from '../bot/score.mjs';
 import { choose, floorTo, lastSlot, nextSlot, priceText, rankCoins, trailingStop, trendOf, weightOf } from '../bot/signal.mjs';
 
@@ -72,6 +73,16 @@ test('size and stops', () => {
   assert.equal(trailingStop(1, 100, 0.05, 97), 97); // never back
   assert.equal(trailingStop(-1, 100, 0.05, 104), 104);
   assert.ok(RULES.maxSliceWeight < 0.25 && RULES.grossTrimAt < RULES.grossCeiling);
+});
+
+test('banking level: 5 until the board is read, then 1.2 x the pace of the 25th place, at least 3.5', () => {
+  const level = (iso, score) => Engine.prototype.bankLevel.call({ state: { board: score === null ? null : { score } } }, Date.parse(iso));
+  assert.equal(level('2026-12-29T12:00:00Z', null), 5);
+  assert.equal(level('2026-12-31T23:59:59Z', 9), 5); // the board does not count before 1 January
+  assert.equal(level('2027-01-01T00:00:01Z', null), 5); // not read yet
+  assert.equal(level('2027-01-01T00:00:01Z', 2), 3.5);
+  assert.ok(Math.abs(level('2027-01-01T00:00:01Z', 6) - 1.2 * 6 * (7 / 8)) < 1e-9);
+  assert.ok(Math.abs(level('2027-01-02T00:00:01Z', 6) - 1.2 * 6) < 1e-9);
 });
 
 test('trend score', () => {

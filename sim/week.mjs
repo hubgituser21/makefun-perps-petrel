@@ -62,7 +62,8 @@ export async function week({ scenario, seed, options = {}, startAt = RACE.opens 
       venue: new Venue({ baseUrl: 'http://sim', key: 'sim-key', ...parts }),
       prices: new Prices({ url: 'http://sim/info', ...parts }),
       readBoard: async () => Number((await (await fetch('http://sim/board')).json()).entries[24].values.mppm_gamma10),
-      store, now, sleep, log, commit8: 'abcdef12',
+      // Back from a kill it runs as a newer commit: it must still know the stops the older one left.
+      store, now, sleep, log, commit8: starts === 1 ? 'abcdef12' : 'abcdef13',
     });
     const outcome = await Promise.race([run(engine, { log, now, sleep }).then(() => null), killed]);
     if (outcome === null) break;
