@@ -37,8 +37,8 @@ const first = Math.max(...COINS.map((c) => data[c][0].t));
 const last = Math.min(...COINS.map((c) => data[c].at(-1).t));
 const at = Object.fromEntries(COINS.map((c) => [c, new Map(data[c].map((b, i) => [b.t, i]))]));
 
-/** One race week from `start`. `coin toss` replaces every signal's sign with a random one. */
-function raceWeek(coins, start, toss = null) {
+/** One race week from `start`, banked at a score of `level`. `toss` replaces every signal's sign with a random one. */
+function raceWeek(coins, start, level, toss = null) {
   let cash = 1;
   let pos = {}; // coin -> { side, qty, avg, dist, best, stop }
   const splits = [];
@@ -69,7 +69,7 @@ function raceWeek(coins, start, toss = null) {
     let e = equity(t);
     const live = [...splits, e / dayOpen - 1];
     const score = mppm([...live, ...Array(Math.max(0, 8 - live.length)).fill(0)].slice(0, 8).map((r) => ({ r, rf: 0.000117 })));
-    if (!banked && score >= RULES.bankScore) banked = true;
+    if (!banked && score >= level) banked = true;
     if (e / dayOpen - 1 <= -RULES.dailyLoss) rest = true;
     if (banked || rest) for (const c of Object.keys(pos)) close(c, price(c, t) ?? pos[c].avg);
 
@@ -115,16 +115,16 @@ const show = (name, runs) => {
   const ret = runs.map((r) => r.ret).sort((a, b) => a - b);
   const q = (a, p) => a[Math.floor(p * (a.length - 1))];
   console.log(
-    name.padEnd(30), `${runs.length} minggu | skor ${[2.6, 4, 5].map((k) => `>= ${k}: ${((100 * s.filter((x) => x >= k).length) / s.length).toFixed(0)}%`).join(', ')}`,
+    name.padEnd(30), `${runs.length} minggu | skor ${[5, 8, 10, 12].map((k) => `>= ${k}: ${((100 * s.filter((x) => x >= k).length) / s.length).toFixed(0)}%`).join(', ')}`,
     `| skor > 0: ${((100 * s.filter((x) => x > 0).length) / s.length).toFixed(0)}% | median untung ${(100 * q(ret, 0.5)).toFixed(1)}%`,
     `| terburuk ${(100 * ret[0]).toFixed(1)}% | terbaik ${(100 * ret.at(-1)).toFixed(1)}%`,
   );
 };
 console.log(`data ${new Date(first).toISOString().slice(0, 10)} sampai ${new Date(last).toISOString().slice(0, 10)}, minggu saling tumpang tindih`);
-show('12 koin (rencana awal)', starts.map((s) => raceWeek(COINS, s)));
-const toss = () => [1, 2, 3, 4].flatMap((k) => starts.map((s, i) => raceWeek(LISTED, s, rng(k * 1000 + i))));
-show('8 koin (yang ada di venue)', starts.map((s) => raceWeek(LISTED, s)));
-show('8 koin, arah acak', toss());
-RULES.bankScore = 3.5; // the level before 28 December
-show('8 koin, kunci 3.5', starts.map((s) => raceWeek(LISTED, s)));
-show('8 koin, kunci 3.5, arah acak', toss());
+// The board of a past week cannot be known, so fixed levels stand in for the one that follows it.
+const toss = (level) => [1, 2, 3, 4].flatMap((k) => starts.map((s, i) => raceWeek(LISTED, s, level, rng(k * 1000 + i))));
+for (const level of [3.5, 5, 9, 12.6, Infinity]) {
+  const name = level === Infinity ? 'tanpa kunci' : `kunci ${level}`;
+  show(name, starts.map((s) => raceWeek(LISTED, s, level)));
+  show(`${name}, arah acak`, toss(level));
+}

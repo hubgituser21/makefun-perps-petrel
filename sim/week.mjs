@@ -102,7 +102,10 @@ export async function week({ scenario, seed, options = {}, startAt = RACE.opens 
   const score = mppm(splits.map((s) => ({ r: s.close / s.open - 1, rf: 0.00011726 })));
   must(splits.length === 8, `${splits.length} splits`);
   must(Math.abs(engine.score(venue.equity()) - score) < 0.06, `bot counts a score of ${engine.score(venue.equity()).toFixed(3)}, the venue's record says ${score.toFixed(3)}`);
-  if (state.banked) must(a.opens.every((o) => o.at <= state.banked.at + 1000), 'opened after banking the score');
+  if (state.banked) {
+    must(a.opens.every((o) => o.at <= state.banked.at + 1000), 'opened after banking the score');
+    must(state.banked.score >= Math.max(RULES.bankFloor, venue.o.board ?? Infinity), `banked at ${state.banked.score.toFixed(2)} with the 25th place at ${venue.o.board}`);
+  }
   const quiet = lines.filter((l) => l.includes('putaran ini gagal')).length;
   must(chaos || options.outages || quiet === 0, `${quiet} failed rounds`);
 

@@ -9,7 +9,7 @@
 
 import { COINS, LOOP, RACE, RULES, coinOf, symbolOf } from './config.mjs';
 import { isFinal } from './clients.mjs';
-import { projectedScore, raceDays, splitsBegun, utcDay } from './score.mjs';
+import { projectedScore, raceDays, scoreIfFlat, splitsBegun, utcDay } from './score.mjs';
 import { choose, floorTo, lastSlot, nextSlot, priceText, rankCoins, stopDistance, trailingStop, trendOf, weightOf } from './signal.mjs';
 
 const TAG = /^mf1\.[0-9a-f]{8}\.(\d+)$/;
@@ -47,7 +47,7 @@ export class Engine {
     this.nakedAt = {}; // coin -> since when its stop has been missing
     this.throughAt = {}; // coin -> since when the price has been beyond its stop
     this.windowAt = 0;
-    this.boardAt = 0;
+    this.boardDueAt = 0;
     this.lastTickAt = 0;
     this.statusAt = 0;
     this.retryDecisionAt = 0;
@@ -374,19 +374,28 @@ export class Engine {
     }
   }
 
+  /** The score that should still be paid at the end. Infinity, so never banked, without a recent board. */
   bankLevel(t) {
-    if (t < RACE.boardFrom || !this.state.board) return RULES.bankScore;
-    return Math.max(RULES.bankFloor, RULES.bankBoardFactor * this.state.board.score * (splitsBegun(t) / 8));
+    const { board } = this.state;
+    if (!board || !(t - board.at <= RULES.bankBoardMaxAgeMs)) return Infinity;
+    return Math.max(RULES.bankFloor, board.score, RULES.bankBoardFactor * scoreIfFlat(board.score, splitsBegun(t)));
+  }
+
+  bankText(t) {
+    const level = this.bankLevel(t);
+    return Number.isFinite(level) ? level.toFixed(2) : 'menunggu papan';
   }
 
   async checkBank(t) {
     if (this.state.banked) return;
-    if (t >= RACE.boardFrom && t - this.boardAt >= LOOP.boardEveryMs) {
-      this.boardAt = t;
+    if (t >= this.boardDueAt) {
+      this.boardDueAt = t + LOOP.boardRetryMs;
       try {
         const score = await this.readBoard();
-        if (Number.isFinite(score)) this.state.board = { score, at: t };
-        this.log(`papan: skor peringkat ${RULES.bankBoardPlace} = ${score}, batas kunci ${this.bankLevel(t).toFixed(2)}`);
+        if (!Number.isFinite(score)) throw new Error('skor bukan angka');
+        this.state.board = { score, at: t };
+        this.boardDueAt = t + LOOP.boardEveryMs;
+        this.log(`papan: skor peringkat ${RULES.bankBoardPlace} = ${score}, batas kunci ${this.bankText(t)}`);
       } catch (err) {
         this.warn('board', `papan peringkat tidak terbaca: ${err.message}`);
       }
@@ -746,7 +755,7 @@ export class Engine {
       .join(', ');
     const mood = this.state.banked ? ' | SKOR DIKUNCI' : this.state.restDay === utcDay(t) ? ' | ISTIRAHAT sampai 07:00 WIB' : ` | keputusan berikutnya ${wib(nextSlot(t))}`;
     this.log(
-      `${wib(t)} WIB | ekuitas $${equity.toFixed(2)} | hari ini ${pct(this.dayReturn(equity, t))} | skor ${this.score(equity, t).toFixed(2)} (kunci ${this.bankLevel(t).toFixed(2)}) | ${book || 'tanpa posisi'} | transaksi ${this.fills ?? '?'} | harga ${this.prices.ageMs() < RULES.maxPriceAgeMs ? 'OK' : 'TUA'}${mood}`,
+      `${wib(t)} WIB | ekuitas $${equity.toFixed(2)} | hari ini ${pct(this.dayReturn(equity, t))} | skor ${this.score(equity, t).toFixed(2)} (kunci ${this.bankText(t)}) | ${book || 'tanpa posisi'} | transaksi ${this.fills ?? '?'} | harga ${this.prices.ageMs() < RULES.maxPriceAgeMs ? 'OK' : 'TUA'}${mood}`,
     );
   }
 }

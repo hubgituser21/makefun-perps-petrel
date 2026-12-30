@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { RACE, RULES } from '../bot/config.mjs';
 import { Engine } from '../bot/engine.mjs';
-import { mppm, projectedScore, raceDays, splitsBegun } from '../bot/score.mjs';
+import { mppm, projectedScore, raceDays, scoreIfFlat, splitsBegun } from '../bot/score.mjs';
 import { choose, floorTo, lastSlot, nextSlot, priceText, rankCoins, trailingStop, trendOf, weightOf } from '../bot/signal.mjs';
 
 test('the race has eight splits, the first and last partial', () => {
@@ -75,14 +75,43 @@ test('size and stops', () => {
   assert.ok(RULES.maxSliceWeight < 0.25 && RULES.grossTrimAt < RULES.grossCeiling);
 });
 
-test('banking level: 5 until the board is read, then 1.2 x the pace of the 25th place, at least 3.5', () => {
-  const level = (iso, score) => Engine.prototype.bankLevel.call({ state: { board: score === null ? null : { score } } }, Date.parse(iso));
-  assert.equal(level('2026-12-29T12:00:00Z', null), 5);
-  assert.equal(level('2026-12-31T23:59:59Z', 9), 5); // the board does not count before 1 January
-  assert.equal(level('2027-01-01T00:00:01Z', null), 5); // not read yet
-  assert.equal(level('2027-01-01T00:00:01Z', 2), 3.5);
-  assert.ok(Math.abs(level('2027-01-01T00:00:01Z', 6) - 1.2 * 6 * (7 / 8)) < 1e-9);
-  assert.ok(Math.abs(level('2027-01-02T00:00:01Z', 6) - 1.2 * 6) < 1e-9);
+test('a board score carried to the end with the remaining days flat', () => {
+  // The same splits scored both ways: over the five that have begun, and over all eight.
+  const begun = [0, 0, 0.06, 0.08, 0.07].map((r) => ({ r, rf: 0 }));
+  const flat = Array(3).fill({ r: 0, rf: 0 });
+  assert.ok(Math.abs(scoreIfFlat(mppm(begun), 5) - mppm([...begun, ...flat])) < 1e-9);
+  assert.ok(Math.abs(scoreIfFlat(12.6, 5) - 7.41) < 0.01); // the 25th place on 30 December
+  assert.ok(Math.abs(scoreIfFlat(12.6, 8) - 12.6) < 1e-9);
+});
+
+const levelAt = (iso, score, read = iso) =>
+  Engine.prototype.bankLevel.call({ state: { board: score === null ? null : { score, at: Date.parse(read) } } }, Date.parse(iso));
+
+test('banking level: the 25th place at its pace, or 1.2 x what it already has, whichever is higher', () => {
+  assert.equal(levelAt('2026-12-30T09:00:00Z', 12.6), 12.6); // 1.2 x 7.41 is less
+  assert.ok(Math.abs(levelAt('2027-01-01T09:00:00Z', 13) - 1.2 * scoreIfFlat(13, 7)) < 1e-9);
+  assert.ok(Math.abs(levelAt('2027-01-02T09:00:00Z', 13) - 15.6) < 1e-9); // all splits have begun
+  for (const day of ['30', '31']) for (const score of [2, 6, 9, 15, 30]) assert.ok(levelAt(`2026-12-${day}T12:00:00Z`, score) >= Math.max(7.5, score));
+  assert.equal(levelAt('2026-12-30T09:00:00Z', -100), 7.5);
+});
+
+test('nothing is banked without a recent reading of the board', () => {
+  assert.equal(levelAt('2026-12-30T09:00:00Z', null), Infinity);
+  assert.ok(Number.isFinite(levelAt('2026-12-31T15:00:00Z', 12, '2026-12-31T09:00:00Z')));
+  assert.equal(levelAt('2026-12-31T15:00:01Z', 12, '2026-12-31T09:00:00Z'), Infinity);
+  assert.equal(levelAt('2026-12-31T15:00:00Z', 12, 'not a date'), Infinity);
+});
+
+test('a state file from the version before still loads, with nothing banked', () => {
+  const old = {
+    n: 134, lastDecision: 1798596008766, days: { '2026-12-30': { open: 106716.8, from: 'venue' } }, splits: { '2026-12-29': { r: 0.0885, rf: 0.000117 } },
+    coins: { ZEC: { side: 1, dist: 0.0483, best: 952.54, stop: 906.38 } }, openings: {}, closing: {}, restDay: null, banked: null, board: null, pending: null,
+  };
+  const engine = new Engine({ store: { load: () => structuredClone(old), save() {} }, now: () => Date.parse('2026-12-30T09:00:00Z') });
+  assert.deepEqual(engine.state, old);
+  assert.equal(engine.isNew, false);
+  assert.equal(engine.bankLevel(engine.now()), Infinity);
+  assert.equal(engine.bankText(engine.now()), 'menunggu papan');
 });
 
 test('trend score', () => {

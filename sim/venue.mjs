@@ -19,7 +19,7 @@ const FINAL = new Set(['filled', 'cancelled', 'rejected', 'expired']);
  *   chaos    0..1, how often requests fail, answers get lost and readings come out wrong
  *   thin     divides volume and book, so volume_cap bites
  *   funding  hourly funding rate by coin
- *   board    score of the 25th place on the public board
+ *   board    score of the 25th place on the public board, or null when the board cannot be read
  *   outages  [[from, to], ...] when nothing answers
  */
 export class SimVenue {
@@ -379,6 +379,7 @@ export class SimVenue {
     if (path.endsWith('/window')) return [200, this.window()];
     if (path === '/info') return this.priceAnswer(body);
     if (path === '/board') {
+      if (this.o.board === null) return [500, null];
       return [200, { entries: Array.from({ length: 30 }, (_, i) => ({ rank: i + 1, prize_rank: i + 1, values: { mppm_gamma10: this.o.board * (1 + (24 - i) / 20) } })) }];
     }
     return [404, { code: 'not_found', message: path }];

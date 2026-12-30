@@ -52,6 +52,13 @@ export function projectedScore(done, todayKey, todayReturn) {
   );
 }
 
+/** What a score over the first `begun` splits, as the public board shows it, comes to at the end if the rest stay flat. */
+export function scoreIfFlat(score, begun) {
+  const all = raceDays().length;
+  const k = 365 / (GAMMA - 1);
+  return -k * Math.log((begun * Math.exp(-score / k) + (all - begun)) / all);
+}
+
 /** How many of the eight splits have begun by `ms`. */
 export function splitsBegun(ms) {
   const today = utcDay(ms);

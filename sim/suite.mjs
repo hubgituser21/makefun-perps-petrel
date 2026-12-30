@@ -49,7 +49,7 @@ function programme() {
       options: { feed: [[START + 2 * 60_000, START + 14 * 60_000, ['down', 'frozen', 'off'][seed % 3]], [day, day + 2 * HOUR, 'frozen'], [day + 5 * HOUR, day + 6 * HOUR, 'off']], noCandles: seed % 2 ? ['HYPE'] : [] },
     });
     add('funding mahal', { scenario: SCENARIOS[seed - 1], seed: 700 + seed, options: { funding: { ZEC: 0.0004, HYPE: -0.0004, BTC: 0.0001 } } });
-    add('skor dikunci', { scenario: 'naik', seed: 800 + seed, options: { board: [1, 6][seed % 2], chaos: seed % 2 } });
+    add('skor dikunci', { scenario: 'naik', seed: 800 + seed, options: { board: [1, 9, null][seed % 3], chaos: seed % 2 } });
   }
   return cases;
 }

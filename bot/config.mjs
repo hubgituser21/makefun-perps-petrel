@@ -1,5 +1,6 @@
-// Every number Storm Petrel trades by. All but one were fixed before the first order.
-// Changed during the race, on 28 December: bankScore, from 3.5 to 5 (the reason is next to it).
+// Every number Storm Petrel trades by. All but the banking level were fixed before the first order.
+// The banking level was changed twice during the race (the reasons are next to it): on 28 December from a score
+// of 3.5 to 5, and on 30 December from 5 to one that follows the public board.
 
 export const RACE = {
   slug: 'predicted-perps-week-01',
@@ -7,8 +8,6 @@ export const RACE = {
   closes: Date.parse('2027-01-02T23:48:00Z'),
   // Everything is closed 18 minutes before the deadline.
   flattenAt: Date.parse('2027-01-02T23:30:00Z'),
-  // From here the public board is read once an hour to raise the banking level.
-  boardFrom: Date.parse('2027-01-01T00:00:00Z'),
 };
 
 // Candidates. The ones predicted.gg does not list as a tradable perpetual are skipped at run time.
@@ -58,13 +57,16 @@ export const RULES = {
   liquidationBuffer: 2,
 
   dailyLoss: 0.05,
-  // Banking ends the race for this bot, so it must not come at a score the paid places will outgrow. On the
-  // second day the 25th place already stood at 2.4 on this scale, up from 0.2 a day earlier: 3.5 was too early.
-  bankScore: 5,
-  // Once the board has been read (from boardFrom), its 25th place sets the level, never below this.
-  bankFloor: 3.5,
-  bankBoardFactor: 1.2,
+  // Banking ends the race for this bot, so it must not come at a score the last paid place will outgrow. Fixed
+  // levels did not keep up: 25th place would have ended at 0.2 on 27 December, 2.4 on the 28th and 7.4 on the
+  // 30th had it stopped there, so a bot banked at 5 was all but certain to end unpaid. The level is now the higher of
+  // the 25th place's score on the board, which is where it ends if it keeps its pace, and 1.2 x the score it
+  // ends with if it never gains again. Without a recent reading of the board nothing is banked.
   bankBoardPlace: 25,
+  bankBoardFactor: 1.2,
+  bankBoardMaxAgeMs: 6 * 3600_000,
+  // A guard against a wrong reading: what the 25th place already held on 30 December.
+  bankFloor: 7.5,
 
   maxPriceAgeMs: 3 * 60_000,
   maxPriceGap: 0.01,
@@ -79,6 +81,7 @@ export const LOOP = {
   statusEveryMs: 5 * 60_000,
   windowEveryMs: 5 * 60_000,
   boardEveryMs: 3600_000,
+  boardRetryMs: 10 * 60_000,
 };
 
 // A second copy of the bot cannot take this local port, so it refuses to start.
